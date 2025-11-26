@@ -1,0 +1,293 @@
+// NexusCRM Database Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User Management
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  avatar       String?
+  role         UserRole  @default(SALES_REP)
+  department   String?
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  contacts     Contact[]
+  deals        Deal[]
+  tasks        Task[]
+  activities   Activity[]
+  notes        Note[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  SALES_REP
+  SUPPORT_AGENT
+}
+
+// Contact & Lead Management
+model Contact {
+  id            String         @id @default(cuid())
+  firstName     String
+  lastName      String
+  email         String?
+  phone         String?
+  company       String?
+  title         String?
+  leadSource    LeadSource?
+  leadScore     Int            @default(0)
+  status        ContactStatus  @default(LEAD)
+  tags          String?
+  customFields  Json?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // Relations
+  assignedToId  String?
+  assignedTo    User?          @relation(fields: [assignedToId], references: [id])
+  deals         Deal[]
+  activities    Activity[]
+  notes         Note[]
+  tasks         Task[]
+
+  @@map("contacts")
+}
+
+enum LeadSource {
+  WEBSITE
+  REFERRAL
+  EMAIL
+  SOCIAL_MEDIA
+  WEBINAR
+  COLD_CALL
+  PARTNER
+  OTHER
+}
+
+enum ContactStatus {
+  LEAD
+  PROSPECT
+  QUALIFIED
+  CUSTOMER
+  CHURNED
+}
+
+// Sales Pipeline
+model Deal {
+  id           String      @id @default(cuid())
+  title        String
+  description  String?
+  value        Float?
+  currency     String      @default("USD")
+  stage        DealStage   @default(PROSPECT)
+  probability  Int         @default(0)
+  expectedCloseDate DateTime?
+  actualCloseDate   DateTime?
+  status       DealStatus  @default(OPEN)
+  tags         String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  // Relations
+  contactId    String
+  contact      Contact     @relation(fields: [contactId], references: [id])
+  assignedToId String?
+  assignedTo   User?       @relation(fields: [assignedToId], references: [id])
+  activities   Activity[]
+  notes        Note[]
+  tasks        Task[]
+
+  @@map("deals")
+}
+
+enum DealStage {
+  PROSPECT
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  CLOSED_WON
+  CLOSED_LOST
+}
+
+enum DealStatus {
+  OPEN
+  WON
+  LOST
+}
+
+// Task Management
+model Task {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  dueDate     DateTime?
+  priority    TaskPriority @default(MEDIUM)
+  status      TaskStatus    @default(TODO)
+  type        TaskType
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  assignedToId String?
+  assignedTo   User?      @relation(fields: [assignedToId], references: [id])
+  contactId    String?
+  contact      Contact?   @relation(fields: [contactId], references: [id])
+  dealId       String?
+  deal         Deal?       @relation(fields: [dealId], references: [id])
+
+  @@map("tasks")
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskType {
+  CALL
+  EMAIL
+  MEETING
+  FOLLOW_UP
+  DEMO
+  PROPOSAL
+  OTHER
+}
+
+// Activity Logging
+model Activity {
+  id          String       @id @default(cuid())
+  type        ActivityType
+  subject     String
+  description String?
+  metadata    Json?
+  createdAt   DateTime     @default(now())
+
+  // Relations
+  userId      String
+  user        User         @relation(fields: [userId], references: [id])
+  contactId   String?
+  contact     Contact?     @relation(fields: [contactId], references: [id])
+  dealId      String?
+  deal        Deal?        @relation(fields: [dealId], references: [id])
+
+  @@map("activities")
+}
+
+enum ActivityType {
+  EMAIL_SENT
+  EMAIL_RECEIVED
+  CALL_MADE
+  CALL_RECEIVED
+  MEETING_SCHEDULED
+  MEETING_COMPLETED
+  NOTE_ADDED
+  TASK_CREATED
+  TASK_COMPLETED
+  DEAL_CREATED
+  DEAL_UPDATED
+  DEAL_WON
+  DEAL_LOST
+  CONTACT_CREATED
+  CONTACT_UPDATED
+}
+
+// Notes
+model Note {
+  id        String   @id @default(cuid())
+  content   String
+  isPrivate Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id])
+  dealId    String?
+  deal      Deal?    @relation(fields: [dealId], references: [id])
+
+  @@map("notes")
+}
+
+// Notifications
+model Notification {
+  id        String           @id @default(cuid())
+  title     String
+  message   String
+  type      NotificationType
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  // Relations
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}
+
+enum NotificationType {
+  TASK_DUE
+  DEAL_UPDATE
+  NEW_ASSIGNMENT
+  SYSTEM_ALERT
+}
+
+// Automation Rules
+model AutomationRule {
+  id          String           @id @default(cuid())
+  name        String
+  description String?
+  trigger     AutomationTrigger
+  conditions  Json
+  actions     Json
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@map("automation_rules")
+}
+
+enum AutomationTrigger {
+  CONTACT_CREATED
+  DEAL_STAGE_CHANGED
+  TASK_OVERDUE
+  EMAIL_OPENED
+  FORM_SUBMITTED
+}
+
+// Email Templates
+model EmailTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  subject     String
+  content     String
+  variables   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("email_templates")
+}

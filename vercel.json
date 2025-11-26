@@ -1,0 +1,40 @@
+{
+  "name": "nexus-crm-enhanced",
+  "version": 2,
+  "env": [
+    {
+      "key": "NEXTAUTH_SECRET",
+      "value": "@nextauth_secret"
+    },
+    {
+      "key": "NEXTAUTH_URL",
+      "value": "@nextauth_url"
+    }
+  ],
+  "builds": [
+    {
+      "src": "package.json",
+      "use": "@vercel/next"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "/",
+      "status": 404
+    }
+  ],
+  "regions": [
+    "sfo1"
+  ],
+  "buildCommand": "npm run build",
+  "outputDirectory": ".next",
+  "installCommand": "npm install --legacy-peer-deps",
+  "public": false,
+  "functions": {
+    "api/**/*.ts": {
+      "memory": 1024,
+      "maxDuration": 60
+    }
+  }
+}
